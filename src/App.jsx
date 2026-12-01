@@ -10334,7 +10334,7 @@ function useCommunity() {
   function removePost(authorId, postId) {
     const s = stateRef.current;
     const post = (docsRef.current[authorId]?.posts || []).find((p) => p.id === postId);
-    if (post && post.videoId && authorId === s.myId && api.current.assets) api.current.assets.delete(post.videoId).catch(() => {});
+    if (post && post.videoId && (authorId === s.myId || s.isAdmin) && api.current.assets) api.current.assets.delete(post.videoId).catch(() => {});
     if (authorId === s.myId) return mine((d) => { d.posts = d.posts.filter((p) => p.id !== postId); return d; });
     if (s.isAdmin) {
       if (typeof window !== "undefined" && window.auntieCeciCloud) window.auntieCeciCloud.clearReports(authorId, postId).catch(() => {});
