@@ -390,16 +390,17 @@ export async function startCloud() {
     assets: myId
       ? {
           upload: async (file) => {
-            const ext = (String(file.name || "").match(/\.(mp4|webm|mov|ogg)$/i) || [".mp4"])[0].toLowerCase();
+            const ext = (String(file.name || "").match(/\.(mp4|webm|mov|ogg|3gp|3g2)$/i) || [".mp4"])[0].toLowerCase();
+            const typeByExt = { ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".ogg": "video/ogg", ".3gp": "video/3gpp", ".3g2": "video/3gpp2" };
             const path = `${myId}/${Date.now().toString(36)}${ext}`;
-            const { error } = await sb.storage.from("tutorials").upload(path, file, { contentType: file.type || "video/mp4", upsert: false });
+            const { error } = await sb.storage.from("tutorials").upload(path, file, { contentType: file.type || typeByExt[ext], upsert: false });
             if (error) throw deny(error);
             return { id: path };
           },
           delete: async (id) => { await sb.storage.from("tutorials").remove([id]); },
         }
       : null,
-    videoSrc: (id) => (/^[0-9a-f-]{36}\/[0-9a-z]+\.(mp4|webm|mov|ogg)$/.test(String(id)) ? sb.storage.from("tutorials").getPublicUrl(id).data.publicUrl : null),
+    videoSrc: (id) => (/^[0-9a-f-]{36}\/[0-9a-z]+\.(mp4|webm|mov|ogg|3gp|3g2)$/.test(String(id)) ? sb.storage.from("tutorials").getPublicUrl(id).data.publicUrl : null),
     report: async (authorId, postId) => {
       if (!myId) return false;
       const { error } = await sb.from("post_reports").insert({ author_id: authorId, post_id: postId });

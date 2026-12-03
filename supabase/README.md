@@ -14,7 +14,7 @@ Tables (all with row-level security):
 
 Function `delete_my_account()`: a signed-in person deletes their own account; their data, Community posts and profile are removed with it.
 
-Storage bucket `tutorials`: public to watch, 20 MB video files, each cook uploads only into a folder named after their user id.
+Storage bucket `tutorials`: public to watch, 20 MB video files (MP4, WebM, MOV, OGG, 3GP), each cook uploads only into a folder named after their user id. Cooks can list and delete their own files; admins can list and delete any (needed so deleted posts and accounts also remove their videos).
 
 Make someone a moderator (after they have signed in once):
 
