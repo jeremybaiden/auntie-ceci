@@ -91,23 +91,24 @@ const FONT_IMPORT = `[dir="rtl"] .ms-flip { transform: scaleX(-1); }
 .ms-desktop div:has(> .ms-recipe-card) > .ms-recipe-card { margin-bottom: 0 !important; }
 .ms-desktop .ms-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .ms-desktop .ms-more-grid > button { border: 1px solid var(--ms-line) !important; border-radius: 14px; padding: 16px !important; background: var(--ms-card) !important; transition: border-color .15s, box-shadow .15s; }
-.ms-inspire-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
-/* 8 photos: always full rows (2, 4 or 8 across) */
-@media (min-width: 700px) { .ms-desktop .ms-inspire-grid { grid-template-columns: repeat(4, 1fr); gap: 12px; } }
-@media (min-width: 1400px) { .ms-desktop .ms-inspire-grid { grid-template-columns: repeat(8, 1fr); } }
+/* Get inspired: a swipeable row that snaps, with a peek of the next photo */
+.ms-inspire-wrap { position: relative; margin-top: 12px; }
+.ms-inspire-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 3px 0 12px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.ms-inspire-row::-webkit-scrollbar { display: none; }
+.ms-inspire-row .ms-inspire-tile { scroll-snap-align: start; flex: 0 0 80%; max-width: 360px; }
+@media (min-width: 620px) { .ms-inspire-row .ms-inspire-tile { flex-basis: 44%; } }
+@media (min-width: 980px) { .ms-inspire-row .ms-inspire-tile { flex-basis: 30%; } }
+.ms-inspire-tile small { display: block; font-size: 12px; font-weight: 500; opacity: 0.92; margin-top: 2px; }
+.ms-inspire-arrow { position: absolute; top: calc(50% - 25px); width: 40px; height: 40px; border-radius: 20px; border: 1px solid var(--ms-line); background: var(--ms-card); color: var(--ms-ink); font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.16); display: none; align-items: center; justify-content: center; padding: 0; z-index: 1; }
+@media (min-width: 620px) { .ms-inspire-arrow { display: flex; } }
+.ms-inspire-dots { display: flex; gap: 5px; justify-content: center; }
+.ms-inspire-dots i { width: 6px; height: 6px; border-radius: 9px; background: var(--ms-line); transition: width .2s; }
+.ms-inspire-dots i.on { width: 16px; background: var(--ms-primary); }
 @keyframes msTourPulse { 0%, 100% { box-shadow: 0 0 0 3px var(--ms-primary), 0 0 0 7px rgba(79,100,73,0.25); } 50% { box-shadow: 0 0 0 3px var(--ms-primary), 0 0 0 12px rgba(79,100,73,0.08); } }
 .ms-tour-target { position: relative; z-index: 5; border-radius: 12px; animation: msTourPulse 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ms-tour-target { animation: none; box-shadow: 0 0 0 3px var(--ms-primary); } }
 html[data-ms-motion="reduce"] .ms-tour-target { animation: none; box-shadow: 0 0 0 3px var(--ms-primary); }
 .ms-inspire-tile { position: relative; aspect-ratio: 4 / 3; border: none; border-radius: 14px; background-size: cover; background-position: center; cursor: pointer; overflow: hidden; display: flex; align-items: flex-end; padding: 10px 12px; text-align: start; transition: transform .15s; }
-.ms-kitchen-side { margin-top: 26px; }
-@media (min-width: 1000px) {
-  .ms-desktop .ms-kitchen-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
-  .ms-desktop .ms-kitchen-side { margin-top: 14px; }
-}
-.ms-make-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 10px; }
-.ms-make-grid .ms-inspire-tile { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 5px; }
-.ms-make-grid .ms-inspire-tile .ms-make-badge { font-size: 11px; padding: 3px 9px; border-radius: 20px; text-shadow: none; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ms-more-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin-top: 26px; }
 .ms-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ms-inspire-tile:hover { transform: translateY(-2px); }
@@ -7822,9 +7823,7 @@ export default function App() {
               basics={basics}
               toggleBasic={toggleBasic}
               onGoCook={() => setScreen("cook")}
-              recipes={allRecipes}
-              matchInfo={matchInfo}
-              onOpenRecipe={startGuided}
+              readyCount={allRecipes.filter((r) => matchInfo(r).makeable).length}
               onQuickAdd={quickAddIngredient}
               ownsIngredient={ownsIngredient}
             />
@@ -8491,15 +8490,13 @@ function KitchenScreen({
   addIngredient, removeIngredient, equipment, toggleEquipment,
   equipmentList, equipmentInput, setEquipmentInput, addCustomEquipment,
   basics, toggleBasic,
-  onGoCook, recipes, matchInfo, onOpenRecipe, onQuickAdd, ownsIngredient,
+  readyCount, onGoCook, onQuickAdd, ownsIngredient,
 }) {
   const { t, language } = useContext(LanguageContext);
   return (
     <div style={styles.screenPad}>
       <h1 style={styles.h1}>{profile?.name ? `Hey, ${profile.name}` : t("kitchenTitleFallback")}</h1>
       <p style={styles.subtext}>{t("kitchenSubtitle")}</p>
-      <div className="ms-kitchen-grid">
-      <div>
 
       <div style={{ ...styles.sectionLabel, marginTop: 14 }}>{t("equipmentLabel")}</div>
       <div style={styles.chipWrap} data-tour="tools">
@@ -8582,12 +8579,16 @@ function KitchenScreen({
         {ingredients.length === 0 && <span style={styles.emptyText}>{t("nothingAddedYet")}</span>}
       </div>
 
-      </div>
-      <div className="ms-kitchen-side">
-        <UseSoon ingredients={ingredients} recipes={recipes} matchInfo={matchInfo} onOpenRecipe={onOpenRecipe} />
-        <WhatYouCanMake recipes={recipes} matchInfo={matchInfo} onOpenRecipe={onOpenRecipe} onGoCook={onGoCook} />
-      </div>
-      </div>
+      {ingredients.length > 0 && (
+        <button onClick={onGoCook} style={styles.goCookButton}>
+          <span>
+            {readyCount > 0
+              ? `${readyCount} ${pl(readyCount, PL.recipeReady, language)}`
+              : t("seeWhatYouCanMake")}
+          </span>
+          <ChevronRight className="ms-flip" size={16} color="#fff" />
+        </button>
+      )}
     </div>
   );
 }
@@ -9656,12 +9657,7 @@ function HomeScreen({ profile, ingredients, equipment, recipes, matchInfo, histo
 // Each block below is self-contained: to drop one, remove its single <Tag /> from KitchenScreen or MoreScreen.
 const EXTRA_TR = {
   quickAdd: { en: "Quick add", es: "Añadir rápido", fr: "Ajout rapide", pt: "Adicionar rápido", hi: "झटपट जोड़ें", zh: "快速添加", ar: "إضافة سريعة" },
-  canMake: { en: "What you can make", es: "Lo que puedes cocinar", fr: "Ce que vous pouvez cuisiner", pt: "O que você pode cozinhar", hi: "आप क्या बना सकते हैं", zh: "你可以做什么", ar: "ما يمكنك طبخه" },
   seeAll: { en: "See all", es: "Ver todo", fr: "Tout voir", pt: "Ver tudo", hi: "सभी देखें", zh: "查看全部", ar: "عرض الكل" },
-  canMakeEmpty: { en: "Add a few ingredients and recipes will show up here.", es: "Añade algunos ingredientes y aquí aparecerán recetas.", fr: "Ajoutez quelques ingrédients et des recettes apparaîtront ici.", pt: "Adicione alguns ingredientes e as receitas aparecerão aqui.", hi: "कुछ सामग्री जोड़ें, रेसिपी यहाँ दिखेंगी।", zh: "添加几种食材，菜谱就会显示在这里。", ar: "أضف بعض المكونات وستظهر الوصفات هنا." },
-  useSoon: { en: "Use these soon", es: "Úsalos pronto", fr: "À utiliser bientôt", pt: "Use em breve", hi: "इन्हें जल्द इस्तेमाल करें", zh: "尽快用掉", ar: "استخدمها قريبًا" },
-  pastDate: { en: "Past its date. Check it before using.", es: "Pasó su fecha. Revísalo antes de usarlo.", fr: "Date dépassée. Vérifiez avant d'utiliser.", pt: "Passou da data. Verifique antes de usar.", hi: "तारीख निकल चुकी है। इस्तेमाल से पहले जाँचें।", zh: "已过期，使用前请检查。", ar: "انتهى تاريخه. تحقق منه قبل الاستخدام." },
-  tryIt: { en: "Try", es: "Prueba", fr: "Essayez", pt: "Experimente", hi: "बनाएँ", zh: "试试", ar: "جرّب" },
   progress: { en: "Your progress", es: "Tu progreso", fr: "Vos progrès", pt: "Seu progresso", hi: "आपकी प्रगति", zh: "你的进步", ar: "تقدمك" },
   firstMeal: { en: "Cook your first meal", es: "Cocina tu primera comida", fr: "Cuisinez votre premier repas", pt: "Cozinhe sua primeira refeição", hi: "अपना पहला भोजन बनाएँ", zh: "做你的第一道菜", ar: "اطبخ وجبتك الأولى" },
   findRecipe: { en: "Find a recipe", es: "Buscar una receta", fr: "Trouver une recette", pt: "Encontrar uma receita", hi: "रेसिपी खोजें", zh: "找菜谱", ar: "ابحث عن وصفة" },
@@ -9696,90 +9692,6 @@ function QuickAdd({ owns, onAdd }) {
         ))}
       </div>
     </div>
-  );
-}
-
-// Whole days from today until a yyyy-mm-dd date (negative once it has passed).
-function daysUntil(date) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
-  if (!m) return null;
-  const now = new Date();
-  return Math.round((Date.UTC(+m[1], m[2] - 1, +m[3]) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
-}
-
-function UseSoon({ ingredients, recipes, matchInfo, onOpenRecipe }) {
-  const { language } = useContext(LanguageContext);
-  const allergies = useContext(AllergyContext);
-  const dated = ingredients.map((i) => ({ item: i, days: daysUntil(i.expiration) })).filter((x) => x.days !== null);
-  const soon = dated.filter((x) => x.days <= 7).sort((a, b) => a.days - b.days).slice(0, 4);
-  if (!soon.length) return null;
-  // Never suggest a recipe that would use up something already past its date.
-  const expired = new Set(dated.filter((x) => x.days < 0).map((x) => normalizeIngredient(x.item.name)));
-  const usable = recipes
-    .filter((r) => !allergensFor(r, allergies).length && !r.ingredients.some((i) => expired.has(normalizeIngredient(i))))
-    .map((r) => ({ recipe: r, info: matchInfo(r) }))
-    .sort(byItemsLeft(language));
-  const inDays = (d) => { try { return new Intl.RelativeTimeFormat(INTL_LOCALE[language] || "en", { numeric: "auto" }).format(d, "day"); } catch { return String(d); } };
-  return (
-    <section style={{ marginBottom: 22 }}>
-      <h2 style={{ ...styles.h1, fontSize: 20, marginBottom: 10 }}>{xt("useSoon", language)}</h2>
-      {soon.map(({ item, days }) => {
-        const name = normalizeIngredient(item.name);
-        const pick = days < 0 ? null : usable.find((x) => x.recipe.ingredients.some((i) => normalizeIngredient(i) === name));
-        return (
-          <div key={item.name} style={{ ...styles.historyCard, padding: "10px 14px", marginBottom: 8, display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 12px" }}>
-            <span style={{ ...styles.recipeName, textTransform: "capitalize" }}>{ingredientLabel(item.name, language)}</span>
-            <span style={{ ...styles.recipeMeta, whiteSpace: "normal", color: COLORS.accentText }}>{days < 0 ? xt("pastDate", language) : inDays(days)}</span>
-            {pick && (
-              <button onClick={() => onOpenRecipe(pick.recipe)} style={{ ...styles.linkButton, marginInlineStart: "auto", fontWeight: 600 }}>
-                {xt("tryIt", language)}: {recipeName(pick.recipe, language)}
-              </button>
-            )}
-          </div>
-        );
-      })}
-    </section>
-  );
-}
-
-function MakeTile({ recipe, info, onOpen }) {
-  const { t, language } = useContext(LanguageContext);
-  const photo = isPhotoData(recipe.photo) ? recipe.photo : RECIPE_IMAGES[recipe.remixOf || recipe.id];
-  const color = recipe.color || DEFAULT_RECIPE_COLOR;
-  const missing = [
-    ...info.missingIngredients.map((i) => (BASICS_TR[i] ? labelFor(BASICS_TR, i, language) : ingredientLabel(i, language))),
-    ...info.missingEquipment.map((e) => (EQUIPMENT_TR[e] ? labelFor(EQUIPMENT_TR, e, language) : e)),
-  ].join(", ");
-  return (
-    <button onClick={() => onOpen(recipe)} className="ms-inspire-tile"
-      style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.7)), ${photo ? `url(${photo})` : `linear-gradient(135deg, ${color[0]}, ${color[1]})`}` }}>
-      <span>{recipeName(recipe, language)}</span>
-      <span className="ms-make-badge" style={info.makeable ? { background: COLORS.sage, color: COLORS.primaryText } : { background: COLORS.accentSofter, color: COLORS.accentText }}>
-        {info.makeable ? t("readyBadgeLabel") : `${t("missingBadgeLabel")}: ${missing}`}
-      </span>
-    </button>
-  );
-}
-
-function WhatYouCanMake({ recipes, matchInfo, onOpenRecipe, onGoCook }) {
-  const { t, language } = useContext(LanguageContext);
-  const allergies = useContext(AllergyContext);
-  const all = recipes.filter((r) => !allergensFor(r, allergies).length).map((r) => ({ recipe: r, info: matchInfo(r) }));
-  const ready = all.filter((x) => x.info.makeable);
-  const almost = all.filter((x) => !x.info.makeable && itemsLeft(x.info) <= 2).sort(byItemsLeft(language)).slice(0, 8);
-  const grid = (list) => <div className="ms-make-grid">{list.map((x) => <MakeTile key={x.recipe.id} recipe={x.recipe} info={x.info} onOpen={onOpenRecipe} />)}</div>;
-  return (
-    <section>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
-        <h2 style={{ ...styles.h1, fontSize: 20 }}>{xt("canMake", language)}</h2>
-        <button onClick={onGoCook} style={{ ...styles.linkButton, fontWeight: 600, flexShrink: 0, display: "flex", alignItems: "center", gap: 3 }}>
-          {xt("seeAll", language)} <ChevronRight className="ms-flip" size={14} color={COLORS.primaryText} />
-        </button>
-      </div>
-      {ready.length > 0 && <><div style={{ ...styles.sectionLabel, marginTop: 12 }}>{t("readyToCookSection")} ({ready.length})</div>{grid(ready.slice(0, 8))}</>}
-      {almost.length > 0 && <><div style={{ ...styles.sectionLabel, marginTop: 18 }}>{t("almostThere")}</div>{grid(almost)}</>}
-      {!ready.length && !almost.length && <p style={{ ...styles.emptyText, marginTop: 12 }}>{xt("canMakeEmpty", language)}</p>}
-    </section>
   );
 }
 
@@ -9867,10 +9779,75 @@ function CommunityCard({ community: c, recipes, onOpenCommunity }) {
   );
 }
 
+// "Get inspired": swipe, use the arrows, or let it slide along by itself every 6 seconds.
+function InspireCarousel({ recipes, onOpenRecipe }) {
+  const { t, language } = useContext(LanguageContext);
+  const allergies = useContext(AllergyContext);
+  const [ids, setIds] = useState(() => pickRecipeIds(999));
+  const picks = ids.map((id) => recipes.find((r) => r.id === id)).filter((r) => r && !allergensFor(r, allergies).length).slice(0, 10);
+  const rowRef = useRef(null);
+  const hold = useRef(false); // someone is hovering, touching or tabbing through it
+  const [pos, setPos] = useState({ at: 0, stops: 1 });
+  const calm = () => document.documentElement.dataset.msMotion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const stepOf = (row) => (row.firstElementChild ? row.firstElementChild.offsetWidth : 300) + 12;
+  const measure = () => {
+    const row = rowRef.current;
+    if (!row) return;
+    const max = row.scrollWidth - row.clientWidth;
+    const stops = max > 4 ? Math.ceil((max - 4) / stepOf(row)) + 1 : 1;
+    const left = Math.abs(row.scrollLeft); // negative in right-to-left languages
+    const at = left >= max - 4 ? stops - 1 : Math.min(stops - 1, Math.round(left / stepOf(row)));
+    setPos((p) => (p.at === at && p.stops === stops ? p : { at, stops }));
+  };
+  const go = (dir) => {
+    const row = rowRef.current;
+    if (!row) return;
+    const max = row.scrollWidth - row.clientWidth;
+    const left = Math.abs(row.scrollLeft);
+    const to = dir > 0 ? (left >= max - 4 ? 0 : left + stepOf(row)) : (left <= 4 ? max : left - stepOf(row));
+    const rtl = getComputedStyle(row).direction === "rtl" ? -1 : 1;
+    row.scrollTo({ left: rtl * Math.max(0, Math.min(max, to)), behavior: calm() ? "auto" : "smooth" });
+  };
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    const id = setInterval(() => { if (!hold.current && !document.hidden && !calm()) go(1); }, 6000);
+    return () => { window.removeEventListener("resize", measure); clearInterval(id); };
+  }, []);
+  if (!picks.length) return null;
+  const label = (k) => MP[k][language] || MP[k].en;
+  return (
+    <section style={{ marginTop: 26 }} aria-labelledby="ms-inspire">
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+        <div>
+          <h2 id="ms-inspire" style={{ ...styles.h1, fontSize: 20, margin: 0 }}>{t("getInspired")}</h2>
+          <p style={{ ...styles.subtext, marginTop: 2 }}>{t("getInspiredSub")}</p>
+        </div>
+        <button onClick={() => { setIds(pickRecipeIds(999)); if (rowRef.current) rowRef.current.scrollTo({ left: 0, behavior: "auto" }); }} style={{ ...styles.equipChip, color: COLORS.primaryText, fontWeight: 600, gap: 6, flexShrink: 0 }}>
+          <RotateCcw size={13} color={COLORS.primaryText} /> {t("shuffleLabel")}
+        </button>
+      </div>
+      <div className="ms-inspire-wrap" onPointerEnter={() => { hold.current = true; }} onPointerLeave={(e) => { if (e.pointerType === "mouse") hold.current = false; }} onFocus={() => { hold.current = true; }} onBlur={() => { hold.current = false; }}>
+        <div className="ms-inspire-row" ref={rowRef} onScroll={measure}>
+          {picks.map((r) => (
+            <button key={r.id} onClick={() => onOpenRecipe(r)} className="ms-inspire-tile" aria-label={recipeName(r, language)}
+              style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0) 50%, rgba(0,0,0,0.65)), url(${RECIPE_IMAGES[r.id]})` }}>
+              <span>{recipeName(r, language)}<small>{[recipeTime(r, language), hasMacros(r) && `${r.macros.calories} kcal`].filter(Boolean).join(" · ")}</small></span>
+            </button>
+          ))}
+        </div>
+        {pos.stops > 1 && <>
+          <button className="ms-inspire-arrow" style={{ insetInlineStart: -12 }} aria-label={label("prevDish")} onClick={() => go(-1)}><span className="ms-flip" style={{ display: "inline-block" }}>‹</span></button>
+          <button className="ms-inspire-arrow" style={{ insetInlineEnd: -12 }} aria-label={label("nextDish")} onClick={() => go(1)}><span className="ms-flip" style={{ display: "inline-block" }}>›</span></button>
+        </>}
+      </div>
+      {pos.stops > 1 && <div className="ms-inspire-dots" aria-hidden="true">{Array.from({ length: pos.stops }, (_, i) => <i key={i} className={i === pos.at ? "on" : ""} />)}</div>}
+    </section>
+  );
+}
+
 function MoreScreen({ onOpen, onOpenSettings, favoritesCount, shoppingCount, recipes = [], onOpenRecipe, history, favorites, community, onGoCook }) {
   const { t, language } = useContext(LanguageContext);
-  const [inspireIds, setInspireIds] = useState(() => pickRecipeIds(8));
-  const inspire = inspireIds.map((id) => recipes.find((r) => r.id === id)).filter(Boolean);
   const rows = [
     { icon: Clock, label: t("historyLabel"), sub: t("historySub"), action: () => onOpen("history") },
     { icon: BookOpen, label: t("cookbookLabel"), sub: favoritesCount > 0 ? `${favoritesCount} ${pl(favoritesCount, PL.savedRecipe, language)}` : t("cookbookSub"), action: () => onOpen("cookbook") },
@@ -9907,27 +9884,7 @@ function MoreScreen({ onOpen, onOpenSettings, favoritesCount, shoppingCount, rec
         <CommunityCard community={community} recipes={recipes} onOpenCommunity={() => onOpen("community")} />
       </div>
 
-      {onOpenRecipe && inspire.length > 0 && (
-        <section style={{ marginTop: 26 }} aria-labelledby="ms-inspire">
-          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
-            <div>
-              <h2 id="ms-inspire" style={{ ...styles.h1, fontSize: 20, margin: 0 }}>{t("getInspired")}</h2>
-              <p style={{ ...styles.subtext, marginTop: 2 }}>{t("getInspiredSub")}</p>
-            </div>
-            <button onClick={() => setInspireIds(pickRecipeIds(8))} style={{ ...styles.linkButton, fontWeight: 600, display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
-              <RotateCcw size={13} color={COLORS.primaryText} /> {t("shuffleLabel")}
-            </button>
-          </div>
-          <div className="ms-inspire-grid">
-            {inspire.map((r) => (
-              <button key={r.id} onClick={() => onOpenRecipe(r)} className="ms-inspire-tile" aria-label={recipeName(r, language)}
-                style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0) 52%, rgba(0,0,0,0.6)), url(${RECIPE_IMAGES[r.remixOf || r.id]})` }}>
-                <span>{recipeName(r, language)}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      {onOpenRecipe && <InspireCarousel recipes={recipes} onOpenRecipe={onOpenRecipe} />}
     </div>
   );
 }
