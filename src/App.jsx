@@ -100,6 +100,16 @@ const FONT_IMPORT = `[dir="rtl"] .ms-flip { transform: scaleX(-1); }
 @media (prefers-reduced-motion: reduce) { .ms-tour-target { animation: none; box-shadow: 0 0 0 3px var(--ms-primary); } }
 html[data-ms-motion="reduce"] .ms-tour-target { animation: none; box-shadow: 0 0 0 3px var(--ms-primary); }
 .ms-inspire-tile { position: relative; aspect-ratio: 4 / 3; border: none; border-radius: 14px; background-size: cover; background-position: center; cursor: pointer; overflow: hidden; display: flex; align-items: flex-end; padding: 10px 12px; text-align: start; transition: transform .15s; }
+.ms-kitchen-side { margin-top: 26px; }
+@media (min-width: 1000px) {
+  .ms-desktop .ms-kitchen-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+  .ms-desktop .ms-kitchen-side { margin-top: 14px; }
+}
+.ms-make-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+.ms-make-grid .ms-inspire-tile { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 5px; }
+.ms-make-grid .ms-inspire-tile .ms-make-badge { font-size: 11px; padding: 3px 9px; border-radius: 20px; text-shadow: none; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-more-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin-top: 26px; }
+.ms-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ms-inspire-tile:hover { transform: translateY(-2px); }
 .ms-inspire-tile span { color: #fff; font-weight: 600; font-size: 14px; line-height: 1.25; text-shadow: 0 1px 3px rgba(0,0,0,0.5); font-family: 'Inter', sans-serif; }
 .ms-desktop .ms-more-grid > button:hover { border-color: var(--ms-primary) !important; box-shadow: 0 2px 10px rgba(51,53,47,0.06); }
@@ -7390,6 +7400,12 @@ export default function App() {
     setBrandInput("");
   }
 
+  // One-tap add from the Quick add buttons in My Kitchen.
+  function quickAddIngredient(name) {
+    setIngredients((prev) => (prev.some((i) => normalizeIngredient(i.name) === normalizeIngredient(name)) ? prev : [...prev, { name, quantity: "", expiration: "", brand: "" }]));
+    tourEmit("ingredient");
+  }
+
   function removeIngredient(name) {
     setIngredients(ingredients.filter((i) => i.name !== name));
   }
@@ -7805,8 +7821,12 @@ export default function App() {
               addCustomEquipment={addCustomEquipment}
               basics={basics}
               toggleBasic={toggleBasic}
-              readyCount={allRecipes.filter((r) => matchInfo(r).makeable).length}
               onGoCook={() => setScreen("cook")}
+              recipes={allRecipes}
+              matchInfo={matchInfo}
+              onOpenRecipe={startGuided}
+              onQuickAdd={quickAddIngredient}
+              ownsIngredient={ownsIngredient}
             />
           )}
           {screen === "cook" && (
@@ -7855,6 +7875,10 @@ export default function App() {
               shoppingCount={shoppingList.length}
               recipes={allRecipes}
               onOpenRecipe={(r) => { setPrevScreen("more"); startGuided(r); }}
+              history={history}
+              favorites={favorites}
+              community={community}
+              onGoCook={() => setScreen("cook")}
             />
           )}
           {screen === "history" && (
@@ -8467,13 +8491,15 @@ function KitchenScreen({
   addIngredient, removeIngredient, equipment, toggleEquipment,
   equipmentList, equipmentInput, setEquipmentInput, addCustomEquipment,
   basics, toggleBasic,
-  readyCount, onGoCook,
+  onGoCook, recipes, matchInfo, onOpenRecipe, onQuickAdd, ownsIngredient,
 }) {
   const { t, language } = useContext(LanguageContext);
   return (
     <div style={styles.screenPad}>
       <h1 style={styles.h1}>{profile?.name ? `Hey, ${profile.name}` : t("kitchenTitleFallback")}</h1>
       <p style={styles.subtext}>{t("kitchenSubtitle")}</p>
+      <div className="ms-kitchen-grid">
+      <div>
 
       <div style={{ ...styles.sectionLabel, marginTop: 14 }}>{t("equipmentLabel")}</div>
       <div style={styles.chipWrap} data-tour="tools">
@@ -8540,6 +8566,7 @@ function KitchenScreen({
         <input value={brandInput} onChange={(e) => setBrandInput(e.target.value)} placeholder={t("brandPlaceholder")} style={{ ...styles.textInput, fontSize: 12.5 }} />
       </div>
       <p style={{ ...styles.basicsHint, marginTop: -10 }}>{t("quantityHint")}</p>
+      <QuickAdd owns={ownsIngredient} onAdd={onQuickAdd} />
 
       <div style={styles.chipWrap}>
         {ingredients.map((item) => (
@@ -8555,16 +8582,12 @@ function KitchenScreen({
         {ingredients.length === 0 && <span style={styles.emptyText}>{t("nothingAddedYet")}</span>}
       </div>
 
-      {ingredients.length > 0 && (
-        <button onClick={onGoCook} style={styles.goCookButton}>
-          <span>
-            {readyCount > 0
-              ? `${readyCount} ${pl(readyCount, PL.recipeReady, language)}`
-              : t("seeWhatYouCanMake")}
-          </span>
-          <ChevronRight className="ms-flip" size={16} color="#fff" />
-        </button>
-      )}
+      </div>
+      <div className="ms-kitchen-side">
+        <UseSoon ingredients={ingredients} recipes={recipes} matchInfo={matchInfo} onOpenRecipe={onOpenRecipe} />
+        <WhatYouCanMake recipes={recipes} matchInfo={matchInfo} onOpenRecipe={onOpenRecipe} onGoCook={onGoCook} />
+      </div>
+      </div>
     </div>
   );
 }
@@ -9629,7 +9652,222 @@ function HomeScreen({ profile, ingredients, equipment, recipes, matchInfo, histo
   );
 }
 
-function MoreScreen({ onOpen, onOpenSettings, favoritesCount, shoppingCount, recipes = [], onOpenRecipe }) {
+// ---------- My Kitchen and More extras ----------
+// Each block below is self-contained: to drop one, remove its single <Tag /> from KitchenScreen or MoreScreen.
+const EXTRA_TR = {
+  quickAdd: { en: "Quick add", es: "Añadir rápido", fr: "Ajout rapide", pt: "Adicionar rápido", hi: "झटपट जोड़ें", zh: "快速添加", ar: "إضافة سريعة" },
+  canMake: { en: "What you can make", es: "Lo que puedes cocinar", fr: "Ce que vous pouvez cuisiner", pt: "O que você pode cozinhar", hi: "आप क्या बना सकते हैं", zh: "你可以做什么", ar: "ما يمكنك طبخه" },
+  seeAll: { en: "See all", es: "Ver todo", fr: "Tout voir", pt: "Ver tudo", hi: "सभी देखें", zh: "查看全部", ar: "عرض الكل" },
+  canMakeEmpty: { en: "Add a few ingredients and recipes will show up here.", es: "Añade algunos ingredientes y aquí aparecerán recetas.", fr: "Ajoutez quelques ingrédients et des recettes apparaîtront ici.", pt: "Adicione alguns ingredientes e as receitas aparecerão aqui.", hi: "कुछ सामग्री जोड़ें, रेसिपी यहाँ दिखेंगी।", zh: "添加几种食材，菜谱就会显示在这里。", ar: "أضف بعض المكونات وستظهر الوصفات هنا." },
+  useSoon: { en: "Use these soon", es: "Úsalos pronto", fr: "À utiliser bientôt", pt: "Use em breve", hi: "इन्हें जल्द इस्तेमाल करें", zh: "尽快用掉", ar: "استخدمها قريبًا" },
+  pastDate: { en: "Past its date. Check it before using.", es: "Pasó su fecha. Revísalo antes de usarlo.", fr: "Date dépassée. Vérifiez avant d'utiliser.", pt: "Passou da data. Verifique antes de usar.", hi: "तारीख निकल चुकी है। इस्तेमाल से पहले जाँचें।", zh: "已过期，使用前请检查。", ar: "انتهى تاريخه. تحقق منه قبل الاستخدام." },
+  tryIt: { en: "Try", es: "Prueba", fr: "Essayez", pt: "Experimente", hi: "बनाएँ", zh: "试试", ar: "جرّب" },
+  progress: { en: "Your progress", es: "Tu progreso", fr: "Vos progrès", pt: "Seu progresso", hi: "आपकी प्रगति", zh: "你的进步", ar: "تقدمك" },
+  firstMeal: { en: "Cook your first meal", es: "Cocina tu primera comida", fr: "Cuisinez votre premier repas", pt: "Cozinhe sua primeira refeição", hi: "अपना पहला भोजन बनाएँ", zh: "做你的第一道菜", ar: "اطبخ وجبتك الأولى" },
+  findRecipe: { en: "Find a recipe", es: "Buscar una receta", fr: "Trouver une recette", pt: "Encontrar uma receita", hi: "रेसिपी खोजें", zh: "找菜谱", ar: "ابحث عن وصفة" },
+  nextBadge: { en: "Next badge", es: "Próximo logro", fr: "Prochain badge", pt: "Próxima conquista", hi: "अगला बैज", zh: "下一个徽章", ar: "الشارة التالية" },
+  allBadges: { en: "You've earned every badge!", es: "¡Has ganado todos los logros!", fr: "Vous avez tous les badges !", pt: "Você ganhou todas as conquistas!", hi: "आपने सभी बैज जीत लिए!", zh: "你已获得所有徽章！", ar: "حصلت على كل الشارات!" },
+  pickUp: { en: "Pick up where you left off", es: "Continúa donde lo dejaste", fr: "Reprenez où vous en étiez", pt: "Continue de onde parou", hi: "जहाँ छोड़ा था वहीं से शुरू करें", zh: "继续上次的内容", ar: "تابع من حيث توقفت" },
+  pickUpEmpty: { en: "Recipes you cook or save will show up here.", es: "Aquí aparecerán las recetas que cocines o guardes.", fr: "Les recettes cuisinées ou enregistrées apparaîtront ici.", pt: "As receitas que você cozinhar ou salvar aparecerão aqui.", hi: "आपकी बनाई या सहेजी रेसिपी यहाँ दिखेंगी।", zh: "你做过或收藏的菜谱会显示在这里。", ar: "ستظهر هنا الوصفات التي تطبخها أو تحفظها." },
+  cooked: { en: "Cooked", es: "Cocinado", fr: "Cuisiné", pt: "Cozinhado", hi: "बनाया", zh: "做过", ar: "طُبخت" },
+  saved: { en: "Saved", es: "Guardado", fr: "Enregistré", pt: "Salvo", hi: "सहेजा गया", zh: "已收藏", ar: "محفوظة" },
+  fromCommunity: { en: "From the community", es: "De la comunidad", fr: "De la communauté", pt: "Da comunidade", hi: "समुदाय से", zh: "来自社区", ar: "من المجتمع" },
+  shareTip: { en: "Share a tip", es: "Comparte un consejo", fr: "Partager une astuce", pt: "Compartilhar uma dica", hi: "सुझाव साझा करें", zh: "分享小技巧", ar: "شارك نصيحة" },
+};
+const xt = (key, language) => EXTRA_TR[key][language] || EXTRA_TR[key].en;
+
+// The ingredients our recipes call for most, in a beginner-friendly order.
+const QUICK_ADD = ["rice", "onion", "chicken breast", "milk", "eggs", "garlic", "tomato", "potato", "flour", "soy sauce", "bread", "cheese", "pasta", "bell pepper", "honey", "lemon", "ground beef", "carrot", "banana", "oats", "yogurt"];
+
+function QuickAdd({ owns, onAdd }) {
+  const { t, language } = useContext(LanguageContext);
+  const allergies = useContext(AllergyContext);
+  const items = QUICK_ADD.filter((n) => !owns(n) && !allergensFor({ ingredients: [n] }, allergies).length).slice(0, 8);
+  if (!items.length) return null;
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <div style={{ ...styles.sectionLabel, marginTop: 4, marginBottom: 8 }}>{xt("quickAdd", language)}</div>
+      <div style={styles.chipWrap}>
+        {items.map((n) => (
+          <button key={n} onClick={() => onAdd(n)} aria-label={`${t("aAdd")}: ${ingredientLabel(n, language)}`} style={{ ...styles.equipChip, borderStyle: "dashed", color: COLORS.primaryText }}>
+            <Plus size={13} color={COLORS.primaryText} style={{ marginInlineEnd: 4 }} />
+            <span style={{ textTransform: "capitalize" }}>{ingredientLabel(n, language)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Whole days from today until a yyyy-mm-dd date (negative once it has passed).
+function daysUntil(date) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
+  if (!m) return null;
+  const now = new Date();
+  return Math.round((Date.UTC(+m[1], m[2] - 1, +m[3]) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+}
+
+function UseSoon({ ingredients, recipes, matchInfo, onOpenRecipe }) {
+  const { language } = useContext(LanguageContext);
+  const allergies = useContext(AllergyContext);
+  const dated = ingredients.map((i) => ({ item: i, days: daysUntil(i.expiration) })).filter((x) => x.days !== null);
+  const soon = dated.filter((x) => x.days <= 7).sort((a, b) => a.days - b.days).slice(0, 4);
+  if (!soon.length) return null;
+  // Never suggest a recipe that would use up something already past its date.
+  const expired = new Set(dated.filter((x) => x.days < 0).map((x) => normalizeIngredient(x.item.name)));
+  const usable = recipes
+    .filter((r) => !allergensFor(r, allergies).length && !r.ingredients.some((i) => expired.has(normalizeIngredient(i))))
+    .map((r) => ({ recipe: r, info: matchInfo(r) }))
+    .sort(byItemsLeft(language));
+  const inDays = (d) => { try { return new Intl.RelativeTimeFormat(INTL_LOCALE[language] || "en", { numeric: "auto" }).format(d, "day"); } catch { return String(d); } };
+  return (
+    <section style={{ marginBottom: 22 }}>
+      <h2 style={{ ...styles.h1, fontSize: 20, marginBottom: 10 }}>{xt("useSoon", language)}</h2>
+      {soon.map(({ item, days }) => {
+        const name = normalizeIngredient(item.name);
+        const pick = days < 0 ? null : usable.find((x) => x.recipe.ingredients.some((i) => normalizeIngredient(i) === name));
+        return (
+          <div key={item.name} style={{ ...styles.historyCard, padding: "10px 14px", marginBottom: 8, display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 12px" }}>
+            <span style={{ ...styles.recipeName, textTransform: "capitalize" }}>{ingredientLabel(item.name, language)}</span>
+            <span style={{ ...styles.recipeMeta, whiteSpace: "normal", color: COLORS.accentText }}>{days < 0 ? xt("pastDate", language) : inDays(days)}</span>
+            {pick && (
+              <button onClick={() => onOpenRecipe(pick.recipe)} style={{ ...styles.linkButton, marginInlineStart: "auto", fontWeight: 600 }}>
+                {xt("tryIt", language)}: {recipeName(pick.recipe, language)}
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function MakeTile({ recipe, info, onOpen }) {
+  const { t, language } = useContext(LanguageContext);
+  const photo = isPhotoData(recipe.photo) ? recipe.photo : RECIPE_IMAGES[recipe.remixOf || recipe.id];
+  const color = recipe.color || DEFAULT_RECIPE_COLOR;
+  const missing = [
+    ...info.missingIngredients.map((i) => (BASICS_TR[i] ? labelFor(BASICS_TR, i, language) : ingredientLabel(i, language))),
+    ...info.missingEquipment.map((e) => (EQUIPMENT_TR[e] ? labelFor(EQUIPMENT_TR, e, language) : e)),
+  ].join(", ");
+  return (
+    <button onClick={() => onOpen(recipe)} className="ms-inspire-tile"
+      style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.7)), ${photo ? `url(${photo})` : `linear-gradient(135deg, ${color[0]}, ${color[1]})`}` }}>
+      <span>{recipeName(recipe, language)}</span>
+      <span className="ms-make-badge" style={info.makeable ? { background: COLORS.sage, color: COLORS.primaryText } : { background: COLORS.accentSofter, color: COLORS.accentText }}>
+        {info.makeable ? t("readyBadgeLabel") : `${t("missingBadgeLabel")}: ${missing}`}
+      </span>
+    </button>
+  );
+}
+
+function WhatYouCanMake({ recipes, matchInfo, onOpenRecipe, onGoCook }) {
+  const { t, language } = useContext(LanguageContext);
+  const allergies = useContext(AllergyContext);
+  const all = recipes.filter((r) => !allergensFor(r, allergies).length).map((r) => ({ recipe: r, info: matchInfo(r) }));
+  const ready = all.filter((x) => x.info.makeable);
+  const almost = all.filter((x) => !x.info.makeable && itemsLeft(x.info) <= 2).sort(byItemsLeft(language)).slice(0, 8);
+  const grid = (list) => <div className="ms-make-grid">{list.map((x) => <MakeTile key={x.recipe.id} recipe={x.recipe} info={x.info} onOpen={onOpenRecipe} />)}</div>;
+  return (
+    <section>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
+        <h2 style={{ ...styles.h1, fontSize: 20 }}>{xt("canMake", language)}</h2>
+        <button onClick={onGoCook} style={{ ...styles.linkButton, fontWeight: 600, flexShrink: 0, display: "flex", alignItems: "center", gap: 3 }}>
+          {xt("seeAll", language)} <ChevronRight className="ms-flip" size={14} color={COLORS.primaryText} />
+        </button>
+      </div>
+      {ready.length > 0 && <><div style={{ ...styles.sectionLabel, marginTop: 12 }}>{t("readyToCookSection")} ({ready.length})</div>{grid(ready.slice(0, 8))}</>}
+      {almost.length > 0 && <><div style={{ ...styles.sectionLabel, marginTop: 18 }}>{t("almostThere")}</div>{grid(almost)}</>}
+      {!ready.length && !almost.length && <p style={{ ...styles.emptyText, marginTop: 12 }}>{xt("canMakeEmpty", language)}</p>}
+    </section>
+  );
+}
+
+function ExtraCard({ title, children }) {
+  return (
+    <section style={{ ...styles.historyCard, marginBottom: 0, minWidth: 0 }}>
+      <h2 style={{ ...styles.h1, fontSize: 17, marginBottom: 10 }}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function ProgressCard({ count, onOpenHistory, onGoCook }) {
+  const { t, language } = useContext(LanguageContext);
+  const next = ACHIEVEMENTS.find((a) => a.threshold > count);
+  return (
+    <ExtraCard title={xt("progress", language)}>
+      <div style={styles.recipeName}>
+        {!next ? `🏆 ${xt("allBadges", language)}` : count === 0 ? `${next.emoji} ${xt("firstMeal", language)}` : `${xt("nextBadge", language)}: ${next.emoji} ${t(next.key)}`}
+      </div>
+      {next && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
+          <div role="progressbar" aria-label={t("mealsCookedSoFar")} aria-valuemin={0} aria-valuemax={next.threshold} aria-valuenow={count} style={{ flex: 1, height: 8, borderRadius: 4, background: COLORS.line, overflow: "hidden" }}>
+            <div style={{ width: `${(count / next.threshold) * 100}%`, height: "100%", background: COLORS.primary }} />
+          </div>
+          <span style={styles.recipeMeta} dir="ltr">{count} / {next.threshold}</span>
+        </div>
+      )}
+      <div style={{ ...styles.chipWrap, marginTop: 12 }}>
+        {ACHIEVEMENTS.map((a) => <span key={a.key} style={{ ...styles.achievementBadge, ...(count >= a.threshold ? {} : styles.achievementBadgeLocked) }}>{a.emoji} {t(a.key)}</span>)}
+      </div>
+      <button onClick={count === 0 ? onGoCook : onOpenHistory} style={{ ...styles.linkButton, fontWeight: 600, marginTop: 12 }}>{count === 0 ? xt("findRecipe", language) : t("historyLabel")}</button>
+    </ExtraCard>
+  );
+}
+
+function PickUpCard({ history, favorites, recipes, onOpenRecipe }) {
+  const { language } = useContext(LanguageContext);
+  const seen = new Set();
+  const items = [
+    ...history.map((h) => ({ id: h.id, note: `${xt("cooked", language)} · ${whenLabel(h, language)}` })),
+    ...Object.keys(favorites).reverse().map((id) => ({ id, note: xt("saved", language) })),
+  ]
+    .map((x) => ({ ...x, recipe: recipes.find((r) => r.id === x.id) }))
+    .filter((x) => x.recipe && !seen.has(x.id) && seen.add(x.id))
+    .slice(0, 3);
+  return (
+    <ExtraCard title={xt("pickUp", language)}>
+      {!items.length && <span style={styles.emptyText}>{xt("pickUpEmpty", language)}</span>}
+      {items.map((x) => (
+        <button key={x.id} onClick={() => onOpenRecipe(x.recipe)} style={{ ...styles.linkButton, display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "5px 0" }}>
+          <RecipeImage recipe={x.recipe} height={40} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ ...styles.recipeName, fontSize: 14, display: "block" }}>{recipeName(x.recipe, language)}</span>
+            <span style={styles.recipeMeta}>{x.note}</span>
+          </span>
+          <ChevronRight className="ms-flip" size={14} color={COLORS.inkMuted} />
+        </button>
+      ))}
+    </ExtraCard>
+  );
+}
+
+function CommunityCard({ community: c, recipes, onOpenCommunity }) {
+  const { t, language } = useContext(LanguageContext);
+  const posts = [...c.posts].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3);
+  const body = (p) => {
+    const recipe = p.recipeId && recipes.find((r) => r.id === p.recipeId);
+    return p.text || (p.recipe && p.recipe.name) || (recipe && recipeName(recipe, language)) || t("kind_" + p.kind);
+  };
+  return (
+    <ExtraCard title={xt("fromCommunity", language)}>
+      {!posts.length && <span style={{ ...styles.emptyText, display: "block" }}>{t(c.ready ? "communityEmpty" : "liveCheckLoading")}</span>}
+      {posts.map((p) => (
+        <button key={`${p.authorId}:${p.id}`} onClick={onOpenCommunity} style={{ ...styles.linkButton, display: "flex", gap: 10, width: "100%", padding: "5px 0" }}>
+          <span aria-hidden="true" style={{ fontSize: 18 }}>{COMMUNITY_KIND_EMOJI[p.kind]}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="ms-clamp2" style={{ color: COLORS.ink }}>{body(p)}</span>
+            <span style={styles.recipeMeta}>{p.authorId === c.myId ? t("youLabel") : c.nameOf(p.authorId) || t("someoneLabel")} · {whenLabel({ at: p.createdAt }, language)}</span>
+          </span>
+        </button>
+      ))}
+      <button onClick={onOpenCommunity} style={{ ...styles.linkButton, fontWeight: 600, marginTop: 10 }}>{xt(posts.length ? "seeAll" : "shareTip", language)}</button>
+    </ExtraCard>
+  );
+}
+
+function MoreScreen({ onOpen, onOpenSettings, favoritesCount, shoppingCount, recipes = [], onOpenRecipe, history, favorites, community, onGoCook }) {
   const { t, language } = useContext(LanguageContext);
   const [inspireIds, setInspireIds] = useState(() => pickRecipeIds(8));
   const inspire = inspireIds.map((id) => recipes.find((r) => r.id === id)).filter(Boolean);
@@ -9661,6 +9899,12 @@ function MoreScreen({ onOpen, onOpenSettings, favoritesCount, shoppingCount, rec
             <ChevronRight className="ms-flip" size={16} color={COLORS.inkMuted} />
           </button>
         ))}
+      </div>
+
+      <div className="ms-more-cards">
+        <ProgressCard count={history.length} onOpenHistory={() => onOpen("history")} onGoCook={onGoCook} />
+        <PickUpCard history={history} favorites={favorites} recipes={recipes} onOpenRecipe={onOpenRecipe} />
+        <CommunityCard community={community} recipes={recipes} onOpenCommunity={() => onOpen("community")} />
       </div>
 
       {onOpenRecipe && inspire.length > 0 && (
