@@ -40,7 +40,6 @@ import { InstallScreen, InstallHint, installText, isStandalone } from "./install
 import { ThemeIcon } from "./theme-icon.jsx";
 import { RECIPE_IMAGES } from "./recipe-images.js";
 import { loadAppearance, saveAppearance, resolvedTheme, watchSystemTheme, injectAppearanceCss, applyAppearance } from "./appearance.js";
-import { pickRecipeIds } from "./photos.jsx";
 import { LOGO_256, LOGO_HEADER, COPYRIGHT } from "./brand.js";
 import { convertUnits } from "./units.js";
 import { ALLERGENS, allergensFor, isBuiltInAllergen } from "./allergens.js";
@@ -89,31 +88,17 @@ const FONT_IMPORT = `[dir="rtl"] .ms-flip { transform: scaleX(-1); }
 }
 .ms-desktop div:has(> .ms-recipe-card) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; }
 .ms-desktop div:has(> .ms-recipe-card) > .ms-recipe-card { margin-bottom: 0 !important; }
-.ms-desktop .ms-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
-.ms-desktop .ms-more-grid > button { border: 1px solid var(--ms-line) !important; border-radius: 14px; padding: 16px !important; background: var(--ms-card) !important; transition: border-color .15s, box-shadow .15s; }
-/* Get inspired: a swipeable row that snaps, with a peek of the next photo */
-.ms-inspire-wrap { position: relative; margin-top: 12px; }
-.ms-inspire-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 3px 0 12px; scrollbar-width: none; overscroll-behavior-x: contain; }
-.ms-inspire-row::-webkit-scrollbar { display: none; }
-.ms-inspire-row .ms-inspire-tile { scroll-snap-align: start; flex: 0 0 80%; max-width: 360px; }
-@media (min-width: 620px) { .ms-inspire-row .ms-inspire-tile { flex-basis: 44%; } }
-@media (min-width: 980px) { .ms-inspire-row .ms-inspire-tile { flex-basis: 30%; } }
-.ms-inspire-tile small { display: block; font-size: 12px; font-weight: 500; opacity: 0.92; margin-top: 2px; }
-.ms-inspire-arrow { position: absolute; top: calc(50% - 25px); width: 40px; height: 40px; border-radius: 20px; border: 1px solid var(--ms-line); background: var(--ms-card); color: var(--ms-ink); font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.16); display: none; align-items: center; justify-content: center; padding: 0; z-index: 1; }
-@media (min-width: 620px) { .ms-inspire-arrow { display: flex; } }
-.ms-inspire-dots { display: flex; gap: 5px; justify-content: center; }
-.ms-inspire-dots i { width: 6px; height: 6px; border-radius: 9px; background: var(--ms-line); transition: width .2s; }
-.ms-inspire-dots i.on { width: 16px; background: var(--ms-primary); }
 @keyframes msTourPulse { 0%, 100% { box-shadow: 0 0 0 3px var(--ms-primary), 0 0 0 7px rgba(79,100,73,0.25); } 50% { box-shadow: 0 0 0 3px var(--ms-primary), 0 0 0 12px rgba(79,100,73,0.08); } }
 .ms-tour-target { position: relative; z-index: 5; border-radius: 12px; animation: msTourPulse 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ms-tour-target { animation: none; box-shadow: 0 0 0 3px var(--ms-primary); } }
 html[data-ms-motion="reduce"] .ms-tour-target { animation: none; box-shadow: 0 0 0 3px var(--ms-primary); }
-.ms-inspire-tile { position: relative; aspect-ratio: 4 / 3; border: none; border-radius: 14px; background-size: cover; background-position: center; cursor: pointer; overflow: hidden; display: flex; align-items: flex-end; padding: 10px 12px; text-align: start; transition: transform .15s; }
-.ms-more-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin-top: 26px; }
+/* More: three menu panels, then three activity cards on the same three columns */
+.ms-more-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 16px; }
+@media (min-width: 900px) { .ms-more-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+.ms-more-panel > button:last-child { border-bottom: none !important; }
+.ms-more-panel > button { transition: background .15s; }
+.ms-more-panel > button:hover { background: var(--ms-paper) !important; }
 .ms-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.ms-inspire-tile:hover { transform: translateY(-2px); }
-.ms-inspire-tile span { color: #fff; font-weight: 600; font-size: 14px; line-height: 1.25; text-shadow: 0 1px 3px rgba(0,0,0,0.5); font-family: 'Inter', sans-serif; }
-.ms-desktop .ms-more-grid > button:hover { border-color: var(--ms-primary) !important; box-shadow: 0 2px 10px rgba(51,53,47,0.06); }
 @media (max-width: 700px) { .ms-desktop .ms-screen > div, .ms-desktop .ms-header { padding-left: 20px !important; padding-right: 20px !important; } }
 .ms-desktop .ms-header { flex-wrap: wrap; row-gap: 8px; }
 @supports (height: 100dvh) {
@@ -9658,6 +9643,9 @@ function HomeScreen({ profile, ingredients, equipment, recipes, matchInfo, histo
 const EXTRA_TR = {
   quickAdd: { en: "Quick add", es: "Añadir rápido", fr: "Ajout rapide", pt: "Adicionar rápido", hi: "झटपट जोड़ें", zh: "快速添加", ar: "إضافة سريعة" },
   seeAll: { en: "See all", es: "Ver todo", fr: "Tout voir", pt: "Ver tudo", hi: "सभी देखें", zh: "查看全部", ar: "عرض الكل" },
+  groupCooking: { en: "Your cooking", es: "Tu cocina", fr: "Votre cuisine", pt: "Sua cozinha", hi: "आपका खाना बनाना", zh: "你的烹饪", ar: "طبخك" },
+  groupLearn: { en: "Learn and share", es: "Aprende y comparte", fr: "Apprendre et partager", pt: "Aprenda e compartilhe", hi: "सीखें और साझा करें", zh: "学习与分享", ar: "تعلّم وشارك" },
+  groupApp: { en: "The app", es: "La app", fr: "L'application", pt: "O app", hi: "ऐप", zh: "应用", ar: "التطبيق" },
   progress: { en: "Your progress", es: "Tu progreso", fr: "Vos progrès", pt: "Seu progresso", hi: "आपकी प्रगति", zh: "你的进步", ar: "تقدمك" },
   firstMeal: { en: "Cook your first meal", es: "Cocina tu primera comida", fr: "Cuisinez votre premier repas", pt: "Cozinhe sua primeira refeição", hi: "अपना पहला भोजन बनाएँ", zh: "做你的第一道菜", ar: "اطبخ وجبتك الأولى" },
   findRecipe: { en: "Find a recipe", es: "Buscar una receta", fr: "Trouver une recette", pt: "Encontrar uma receita", hi: "रेसिपी खोजें", zh: "找菜谱", ar: "ابحث عن وصفة" },
@@ -9779,112 +9767,52 @@ function CommunityCard({ community: c, recipes, onOpenCommunity }) {
   );
 }
 
-// "Get inspired": swipe, use the arrows, or let it slide along by itself every 6 seconds.
-function InspireCarousel({ recipes, onOpenRecipe }) {
-  const { t, language } = useContext(LanguageContext);
-  const allergies = useContext(AllergyContext);
-  const [ids, setIds] = useState(() => pickRecipeIds(999));
-  const picks = ids.map((id) => recipes.find((r) => r.id === id)).filter((r) => r && !allergensFor(r, allergies).length).slice(0, 10);
-  const rowRef = useRef(null);
-  const hold = useRef(false); // someone is hovering, touching or tabbing through it
-  const [pos, setPos] = useState({ at: 0, stops: 1 });
-  const calm = () => document.documentElement.dataset.msMotion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const stepOf = (row) => (row.firstElementChild ? row.firstElementChild.offsetWidth : 300) + 12;
-  const measure = () => {
-    const row = rowRef.current;
-    if (!row) return;
-    const max = row.scrollWidth - row.clientWidth;
-    const stops = max > 4 ? Math.ceil((max - 4) / stepOf(row)) + 1 : 1;
-    const left = Math.abs(row.scrollLeft); // negative in right-to-left languages
-    const at = left >= max - 4 ? stops - 1 : Math.min(stops - 1, Math.round(left / stepOf(row)));
-    setPos((p) => (p.at === at && p.stops === stops ? p : { at, stops }));
-  };
-  const go = (dir) => {
-    const row = rowRef.current;
-    if (!row) return;
-    const max = row.scrollWidth - row.clientWidth;
-    const left = Math.abs(row.scrollLeft);
-    const to = dir > 0 ? (left >= max - 4 ? 0 : left + stepOf(row)) : (left <= 4 ? max : left - stepOf(row));
-    const rtl = getComputedStyle(row).direction === "rtl" ? -1 : 1;
-    row.scrollTo({ left: rtl * Math.max(0, Math.min(max, to)), behavior: calm() ? "auto" : "smooth" });
-  };
-  useEffect(() => {
-    measure();
-    window.addEventListener("resize", measure);
-    const id = setInterval(() => { if (!hold.current && !document.hidden && !calm()) go(1); }, 6000);
-    return () => { window.removeEventListener("resize", measure); clearInterval(id); };
-  }, []);
-  if (!picks.length) return null;
-  const label = (k) => MP[k][language] || MP[k].en;
-  return (
-    <section style={{ marginTop: 26 }} aria-labelledby="ms-inspire">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <div>
-          <h2 id="ms-inspire" style={{ ...styles.h1, fontSize: 20, margin: 0 }}>{t("getInspired")}</h2>
-          <p style={{ ...styles.subtext, marginTop: 2 }}>{t("getInspiredSub")}</p>
-        </div>
-        <button onClick={() => { setIds(pickRecipeIds(999)); if (rowRef.current) rowRef.current.scrollTo({ left: 0, behavior: "auto" }); }} style={{ ...styles.equipChip, color: COLORS.primaryText, fontWeight: 600, gap: 6, flexShrink: 0 }}>
-          <RotateCcw size={13} color={COLORS.primaryText} /> {t("shuffleLabel")}
-        </button>
-      </div>
-      <div className="ms-inspire-wrap" onPointerEnter={() => { hold.current = true; }} onPointerLeave={(e) => { if (e.pointerType === "mouse") hold.current = false; }} onFocus={() => { hold.current = true; }} onBlur={() => { hold.current = false; }}>
-        <div className="ms-inspire-row" ref={rowRef} onScroll={measure}>
-          {picks.map((r) => (
-            <button key={r.id} onClick={() => onOpenRecipe(r)} className="ms-inspire-tile" aria-label={recipeName(r, language)}
-              style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0) 50%, rgba(0,0,0,0.65)), url(${RECIPE_IMAGES[r.id]})` }}>
-              <span>{recipeName(r, language)}<small>{[recipeTime(r, language), hasMacros(r) && `${r.macros.calories} kcal`].filter(Boolean).join(" · ")}</small></span>
-            </button>
-          ))}
-        </div>
-        {pos.stops > 1 && <>
-          <button className="ms-inspire-arrow" style={{ insetInlineStart: -12 }} aria-label={label("prevDish")} onClick={() => go(-1)}><span className="ms-flip" style={{ display: "inline-block" }}>‹</span></button>
-          <button className="ms-inspire-arrow" style={{ insetInlineEnd: -12 }} aria-label={label("nextDish")} onClick={() => go(1)}><span className="ms-flip" style={{ display: "inline-block" }}>›</span></button>
-        </>}
-      </div>
-      {pos.stops > 1 && <div className="ms-inspire-dots" aria-hidden="true">{Array.from({ length: pos.stops }, (_, i) => <i key={i} className={i === pos.at ? "on" : ""} />)}</div>}
-    </section>
-  );
-}
-
 function MoreScreen({ onOpen, onOpenSettings, favoritesCount, shoppingCount, recipes = [], onOpenRecipe, history, favorites, community, onGoCook }) {
   const { t, language } = useContext(LanguageContext);
-  const rows = [
-    { icon: Clock, label: t("historyLabel"), sub: t("historySub"), action: () => onOpen("history") },
-    { icon: BookOpen, label: t("cookbookLabel"), sub: favoritesCount > 0 ? `${favoritesCount} ${pl(favoritesCount, PL.savedRecipe, language)}` : t("cookbookSub"), action: () => onOpen("cookbook") },
-    { icon: Users, label: t("communityLabel"), sub: t("communitySub"), action: () => onOpen("community") },
-    { icon: ShoppingCart, label: t("shoppingLabel"), sub: shoppingCount > 0 ? `${shoppingCount} ${pl(shoppingCount, PL.listItem, language)}` : t("shoppingSub"), action: () => onOpen("shopping") },
-    { icon: CalendarDays, label: MP.title[language] || MP.title.en, sub: MP.moreSub[language] || MP.moreSub.en, action: () => onOpen("mealprep"), tour: "more-mealprep" },
-    { icon: Target, label: nt("navLabel", language), sub: nt("navSub", language), action: () => onOpen("nutrition") },
-    ...(isStandalone() ? [] : [{ icon: Smartphone, label: installText(language, "navLabel"), sub: installText(language, "navSub"), action: () => onOpen("install") }]),
-    { icon: Compass, label: TOUR_UI.label[language] || TOUR_UI.label.en, sub: TOUR_UI.sub[language] || TOUR_UI.sub.en, action: () => onOpen("tour") },
-    { icon: BookOpen, label: t("glossaryLabel"), sub: t("glossarySub"), action: () => onOpen("glossary") },
-    { icon: MessageSquare, label: t("feedbackLabel"), sub: t("feedbackSub"), action: () => onOpen("feedback") },
-    { icon: SettingsIcon, label: t("settingsTitle"), sub: t("settingsSub"), action: onOpenSettings },
+  const groups = [
+    { key: "groupCooking", rows: [
+      { icon: Clock, label: t("historyLabel"), sub: t("historySub"), action: () => onOpen("history") },
+      { icon: BookOpen, label: t("cookbookLabel"), sub: favoritesCount > 0 ? `${favoritesCount} ${pl(favoritesCount, PL.savedRecipe, language)}` : t("cookbookSub"), action: () => onOpen("cookbook") },
+      { icon: CalendarDays, label: MP.title[language] || MP.title.en, sub: MP.moreSub[language] || MP.moreSub.en, action: () => onOpen("mealprep"), tour: "more-mealprep" },
+      { icon: ShoppingCart, label: t("shoppingLabel"), sub: shoppingCount > 0 ? `${shoppingCount} ${pl(shoppingCount, PL.listItem, language)}` : t("shoppingSub"), action: () => onOpen("shopping") },
+    ] },
+    { key: "groupLearn", rows: [
+      { icon: Users, label: t("communityLabel"), sub: t("communitySub"), action: () => onOpen("community") },
+      { icon: Target, label: nt("navLabel", language), sub: nt("navSub", language), action: () => onOpen("nutrition") },
+      { icon: BookOpen, label: t("glossaryLabel"), sub: t("glossarySub"), action: () => onOpen("glossary") },
+    ] },
+    { key: "groupApp", rows: [
+      { icon: SettingsIcon, label: t("settingsTitle"), sub: t("settingsSub"), action: onOpenSettings },
+      { icon: Compass, label: TOUR_UI.label[language] || TOUR_UI.label.en, sub: TOUR_UI.sub[language] || TOUR_UI.sub.en, action: () => onOpen("tour") },
+      ...(isStandalone() ? [] : [{ icon: Smartphone, label: installText(language, "navLabel"), sub: installText(language, "navSub"), action: () => onOpen("install") }]),
+      { icon: MessageSquare, label: t("feedbackLabel"), sub: t("feedbackSub"), action: () => onOpen("feedback") },
+    ] },
   ];
   return (
     <div style={styles.screenPad}>
       <h1 style={styles.h1}>{t("moreTitle")}</h1>
       <p style={styles.subtext}>{t("moreSubtitle")}</p>
-      <div className="ms-more-grid" style={{ marginTop: 16 }}>
-        {rows.map((r) => (
-          <button key={r.label} onClick={r.action} style={styles.moreRow} data-tour={r.tour}>
-            <div style={styles.moreRowIcon}><r.icon size={17} color={COLORS.primaryText} /></div>
-            <div style={{ flex: 1, minWidth: 0, textAlign: "start" }}>
-              <div style={styles.recipeName}>{r.label}</div>
-              <div style={{ ...styles.recipeMeta, whiteSpace: "normal" }}>{r.sub}</div>
-            </div>
-            <ChevronRight className="ms-flip" size={16} color={COLORS.inkMuted} />
-          </button>
-        ))}
-      </div>
-
       <div className="ms-more-cards">
+        {groups.map((g) => (
+          <section key={g.key} className="ms-more-panel" aria-labelledby={`ms-more-${g.key}`} style={{ ...styles.historyCard, marginBottom: 0, paddingBottom: 6, minWidth: 0 }}>
+            <h2 id={`ms-more-${g.key}`} style={{ ...styles.h1, fontSize: 17, marginBottom: 4 }}>{xt(g.key, language)}</h2>
+            {g.rows.map((r) => (
+              <button key={r.label} onClick={r.action} style={styles.moreRow} data-tour={r.tour}>
+                <div style={styles.moreRowIcon}><r.icon size={17} color={COLORS.primaryText} /></div>
+                <div style={{ flex: 1, minWidth: 0, textAlign: "start" }}>
+                  <div style={styles.recipeName}>{r.label}</div>
+                  <div style={{ ...styles.recipeMeta, whiteSpace: "normal" }}>{r.sub}</div>
+                </div>
+                <ChevronRight className="ms-flip" size={16} color={COLORS.inkMuted} />
+              </button>
+            ))}
+          </section>
+        ))}
         <ProgressCard count={history.length} onOpenHistory={() => onOpen("history")} onGoCook={onGoCook} />
         <PickUpCard history={history} favorites={favorites} recipes={recipes} onOpenRecipe={onOpenRecipe} />
         <CommunityCard community={community} recipes={recipes} onOpenCommunity={() => onOpen("community")} />
       </div>
 
-      {onOpenRecipe && <InspireCarousel recipes={recipes} onOpenRecipe={onOpenRecipe} />}
     </div>
   );
 }
