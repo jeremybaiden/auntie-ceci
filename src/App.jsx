@@ -83,7 +83,12 @@ const FONT_IMPORT = `[dir="rtl"] .ms-flip { transform: scaleX(-1); }
 .ms-desktop .ms-screen > div { padding-left: 32px !important; padding-right: 32px !important; }
 .ms-desktop .ms-header { padding-left: 32px !important; padding-right: 32px !important; }
 @media (min-width: 1000px) {
-  .ms-desktop .ms-home-grid { display: grid; grid-template-columns: minmax(min(320px, 100%), 0.85fr) minmax(0, 1.6fr); gap: 28px; align-items: start; }
+  /* Home: a row of cards on top, recommendations full width below */
+  .ms-desktop .ms-home-side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+  .ms-desktop .ms-home-side > * { margin: 0 !important; box-sizing: border-box; height: 100%; }
+  .ms-desktop .ms-home-side > .ms-home-recent { grid-column: 1 / -1; height: auto; }
+  .ms-desktop .ms-home-recent-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .ms-desktop .ms-home-recent-row > * { margin-bottom: 0 !important; }
   .ms-desktop .ms-home-recs { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)) !important; }
 }
 .ms-desktop div:has(> .ms-recipe-card) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; }
@@ -9631,19 +9636,21 @@ function HomeScreen({ profile, ingredients, equipment, recipes, matchInfo, histo
       {mealPrepCard}
 
       {history.length > 0 && (
-        <>
+        <div className="ms-home-recent">
           <div style={{ ...styles.sectionLabel, marginTop: 20 }}>{t("recentlyCooked")}</div>
+          <div className="ms-home-recent-row">
           {history.slice(0, 2).map((h, i) => (
             <div key={h.uid || i} style={styles.historyCard}>
               <div style={styles.recipeName}>{(recipes.find((r) => r.id === h.id) && recipeName(recipes.find((r) => r.id === h.id), language)) || h.name}</div>
               <div style={styles.recipeMeta}>{whenLabel(h, language)}</div>
             </div>
           ))}
-        </>
+          </div>
+        </div>
       )}
       </div>
       <div className="ms-home-main">
-        <div className="ms-home-label" style={{ ...styles.sectionLabel, marginTop: 16 }}>{t("recommendedForYou")}</div>
+        <div className="ms-home-label" style={{ ...styles.sectionLabel, marginTop: 24 }}>{t("recommendedForYou")}</div>
         {recommended.length === 0 && <span style={styles.emptyText}>{t("homeEmptyRecs")}</span>}
         <div className="ms-home-recs">{recommended.map(({ recipe, info }) => <RecipeCard key={recipe.id} recipe={recipe} info={info} onOpen={onOpenRecipe} favorites={favorites} toggleFavorite={toggleFavorite} />)}</div>
       </div>
