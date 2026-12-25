@@ -79,8 +79,9 @@ for (const [id, langs] of Object.entries({ ...FRUIT_TR_1, ...FRUIT_TR_2, ...FRUI
 const WORLD = build([...AFRICAN, ...BRAZILIAN, ...BRITISH, ...CHINESE]);
 
 const FONT_IMPORT = `[dir="rtl"] .ms-flip { transform: scaleX(-1); }
-.ms-desktop .ms-screen > div { max-width: 1200px; margin: 0 auto; padding-left: 32px; padding-right: 32px; }
-.ms-desktop .ms-screen > div.ms-home { max-width: 1480px; }
+/* Every page fills the frame, with the same small margin on the left and right as the header */
+.ms-desktop .ms-screen > div { padding-left: 32px !important; padding-right: 32px !important; }
+.ms-desktop .ms-header { padding-left: 32px !important; padding-right: 32px !important; }
 @media (min-width: 1000px) {
   .ms-desktop .ms-home-grid { display: grid; grid-template-columns: minmax(min(320px, 100%), 0.85fr) minmax(0, 1.6fr); gap: 28px; align-items: start; }
   .ms-desktop .ms-home-main > section { margin-top: 16px !important; }
@@ -88,10 +89,12 @@ const FONT_IMPORT = `[dir="rtl"] .ms-flip { transform: scaleX(-1); }
 }
 .ms-desktop div:has(> .ms-recipe-card) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; }
 .ms-desktop div:has(> .ms-recipe-card) > .ms-recipe-card { margin-bottom: 0 !important; }
-.ms-desktop .ms-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; max-width: 980px; }
+.ms-desktop .ms-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .ms-desktop .ms-more-grid > button { border: 1px solid var(--ms-line) !important; border-radius: 14px; padding: 16px !important; background: var(--ms-card) !important; transition: border-color .15s, box-shadow .15s; }
 .ms-inspire-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
-.ms-desktop .ms-inspire-grid { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 12px; max-width: 980px; }
+/* 8 photos: always full rows (2, 4 or 8 across) */
+@media (min-width: 700px) { .ms-desktop .ms-inspire-grid { grid-template-columns: repeat(4, 1fr); gap: 12px; } }
+@media (min-width: 1400px) { .ms-desktop .ms-inspire-grid { grid-template-columns: repeat(8, 1fr); } }
 @keyframes msTourPulse { 0%, 100% { box-shadow: 0 0 0 3px var(--ms-primary), 0 0 0 7px rgba(79,100,73,0.25); } 50% { box-shadow: 0 0 0 3px var(--ms-primary), 0 0 0 12px rgba(79,100,73,0.08); } }
 .ms-tour-target { position: relative; z-index: 5; border-radius: 12px; animation: msTourPulse 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ms-tour-target { animation: none; box-shadow: 0 0 0 3px var(--ms-primary); } }
@@ -100,7 +103,7 @@ html[data-ms-motion="reduce"] .ms-tour-target { animation: none; box-shadow: 0 0
 .ms-inspire-tile:hover { transform: translateY(-2px); }
 .ms-inspire-tile span { color: #fff; font-weight: 600; font-size: 14px; line-height: 1.25; text-shadow: 0 1px 3px rgba(0,0,0,0.5); font-family: 'Inter', sans-serif; }
 .ms-desktop .ms-more-grid > button:hover { border-color: var(--ms-primary) !important; box-shadow: 0 2px 10px rgba(51,53,47,0.06); }
-@media (max-width: 700px) { .ms-desktop .ms-screen > div { padding-left: 16px; padding-right: 16px; } }
+@media (max-width: 700px) { .ms-desktop .ms-screen > div, .ms-desktop .ms-header { padding-left: 20px !important; padding-right: 20px !important; } }
 .ms-desktop .ms-header { flex-wrap: wrap; row-gap: 8px; }
 @supports (height: 100dvh) {
   .ms-root.ms-desktop > .ms-frame { height: calc(100dvh - 40px) !important; }
@@ -109,7 +112,7 @@ html[data-ms-motion="reduce"] .ms-tour-target { animation: none; box-shadow: 0 0
 @media (max-width: 640px) {
   .ms-root.ms-desktop { padding: 0 !important; }
   .ms-root.ms-desktop > .ms-frame { border-radius: 0 !important; border: none !important; box-shadow: none !important; height: 100vh !important; height: 100dvh !important; min-height: 0 !important; }
-  .ms-desktop .ms-header { padding: 14px 16px 10px !important; }
+  .ms-desktop .ms-header { padding: 14px 20px 10px !important; }
   .ms-desktop .ms-tabbar { padding: 8px 6px max(12px, env(safe-area-inset-bottom)) !important; }
 }
 /* Phones turned sideways, and touch tablets: fill the screen so the tab bar is never pushed off it */
