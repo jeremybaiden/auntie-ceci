@@ -89,8 +89,10 @@ const FONT_IMPORT = `[dir="rtl"] .ms-flip { transform: scaleX(-1); }
   .ms-desktop .ms-home-side > .ms-home-recent { grid-column: 1 / -1; height: auto; }
   .ms-desktop .ms-home-recent-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .ms-desktop .ms-home-recent-row > * { margin-bottom: 0 !important; }
-  .ms-desktop .ms-home-recs { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)) !important; }
 }
+/* 10 recommendations in complete rows: 5 across on big screens, 2 on smaller ones, 1 on phones */
+@media (min-width: 700px) { .ms-desktop .ms-home-recs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (min-width: 1500px) { .ms-desktop .ms-home-recs { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } }
 .ms-desktop div:has(> .ms-recipe-card) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; }
 .ms-desktop div:has(> .ms-recipe-card) > .ms-recipe-card { margin-bottom: 0 !important; }
 .ms-inspire-tile { position: relative; aspect-ratio: 4 / 3; border: none; border-radius: 14px; background-size: cover; background-position: center; cursor: pointer; overflow: hidden; display: flex; align-items: flex-end; padding: 10px 12px; text-align: start; transition: transform .15s; }
@@ -9598,11 +9600,11 @@ function HomeScreen({ profile, ingredients, equipment, recipes, matchInfo, histo
   const safe = (r) => !allergensFor(r, allergies).length;
   const scored = recipes.filter(safe).map((r) => ({ recipe: r, info: matchInfo(r) }));
   const ready = scored.filter((x) => x.info.makeable).slice(0, 3);
-  // Ready-to-cook first, then the ones you're only an item or two away from, so the space is useful.
+  // Always 10: ready to cook first, then whatever needs the fewest extra items (recipes you have the tools for win ties).
   const recommended = [
     ...scored.filter((x) => x.info.makeable),
-    ...scored.filter((x) => !x.info.makeable && x.info.haveEquip && x.info.missingIngredients.length <= 2).sort(byItemsLeft(language)),
-  ].slice(0, 8);
+    ...scored.filter((x) => !x.info.makeable).sort((a, b) => (itemsLeft(a.info) - itemsLeft(b.info)) || (Number(b.info.haveEquip) - Number(a.info.haveEquip)) || byItemsLeft(language)(a, b)),
+  ].slice(0, 10);
   const equipCount = Object.values(equipment).filter(Boolean).length;
 
   return (
