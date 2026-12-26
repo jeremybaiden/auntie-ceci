@@ -7238,6 +7238,11 @@ class ScreenErrorBoundary extends React.Component {
   }
 }
 
+// Shown at the bottom of every page.
+function CopyrightLine() {
+  return <p className="ms-copyright" dir="ltr" style={{ ...styles.recipeMeta, whiteSpace: "normal", textAlign: "center", margin: 0, padding: "8px 20px" }}>{COPYRIGHT}</p>;
+}
+
 export default function App() {
   const [onboarded, setOnboarded] = useState(false);
   const [profile, setProfile] = useState({ name: "", age: "", height: "", weight: "", weightGoal: "", cookingGoal: "", activityLevel: "" });
@@ -7752,6 +7757,7 @@ export default function App() {
           </div>
           <div style={styles.screenArea}>
             <OnboardingScreen onComplete={finishOnboarding} onChangeLanguage={setLanguage} units={appearance.units} onUnits={(u) => updateAppearance({ units: u })} />
+            <CopyrightLine />
           </div>
         </div>
       </div>
@@ -7990,6 +7996,7 @@ export default function App() {
             />
           )}
           </ScreenErrorBoundary>
+          <CopyrightLine />
         </div>
 
         {toast && <div className="ms-toast" role="status" style={styles.toast}>{toast}</div>}
@@ -8486,7 +8493,6 @@ function SettingsScreen({ profile, onSave, onChangeLanguage, onBack, selectedCat
         </div>
         <button onClick={onFeedback} style={{ ...styles.resetButton, marginTop: 0 }}><MessageSquare size={14} color={COLORS.primaryText} style={{ marginInlineEnd: 6 }} />{tr("sendFeedback")}</button>
       </div>
-      <p dir="ltr" style={{ ...styles.recipeMeta, whiteSpace: "normal", textAlign: "center", margin: "28px 0 4px" }}>{COPYRIGHT}</p>
     </div>
   );
 }
@@ -10923,7 +10929,7 @@ const styles = {
   brandSub: { marginInlineStart: 8, fontSize: 11, color: COLORS.inkMuted, letterSpacing: "0.03em", flex: 1 },
   settingsButton: { background: COLORS.paper, border: `1px solid ${COLORS.line}`, borderRadius: 10, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
   screenArea: { flex: 1, overflowY: "auto", position: "relative", zIndex: 1 },
-  screenPad: { padding: "20px 20px 24px", height: "100%", boxSizing: "border-box" },
+  screenPad: { padding: "20px 20px 24px", minHeight: "calc(100% - 34px)", boxSizing: "border-box" },
   h1: { fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 26, color: COLORS.ink, margin: 0 },
   subtext: { fontSize: 13, color: COLORS.inkMuted, marginTop: 4, marginBottom: 0 },
   sectionLabel: { fontSize: 11, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: COLORS.inkMuted, marginBottom: 10, marginTop: 18 },
